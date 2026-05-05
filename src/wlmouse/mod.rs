@@ -5,6 +5,8 @@ use hidapi::{HidApi, HidDevice, HidError};
 
 #[repr(u16)]
 pub enum WLMouseProduct {
+    BeastXMaxReceiver = 0xA880,
+    BeastXMax = 0xA881,
     BeastX8KReceiver = 0xA883,
     BeastX8K = 0xA884,
     BeastX = 0xA888,
@@ -17,6 +19,8 @@ impl TryFrom<u16> for WLMouseProduct {
 
     fn try_from(value: u16) -> Result<Self, Self::Error> {
         match value {
+            0xA880 => Ok(Self::BeastXMaxReceiver),
+            0xA881 => Ok(Self::BeastXMax),
             0xA883 => Ok(Self::BeastX8KReceiver),
             0xA884 => Ok(Self::BeastX8K),
             0xA888 => Ok(Self::BeastX),
@@ -44,7 +48,7 @@ impl WLMouse {
         let product: WLMouseProduct =
             WLMouseProduct::try_from(product_id).unwrap_or(WLMouseProduct::Unknown);
         let device: HidDevice = match product {
-            WLMouseProduct::BeastX8K | WLMouseProduct::BeastX8KReceiver => {
+            WLMouseProduct::BeastX8K | WLMouseProduct::BeastX8KReceiver | WLMouseProduct::BeastXMax | WLMouseProduct::BeastXMaxReceiver => {
                 match api.open(vendor_id, product_id) {
                     Ok(device) => device,
                     Err(error) => return Err(error),
@@ -92,7 +96,7 @@ impl WLMouse {
     */
     pub fn get_battery(&mut self) -> () {
         match WLMouseProduct::try_from(self.product_id).unwrap() {
-            WLMouseProduct::BeastX8KReceiver | WLMouseProduct::BeastX8K => {
+            WLMouseProduct::BeastX8KReceiver | WLMouseProduct::BeastX8K | WLMouseProduct::BeastXMax | WLMouseProduct::BeastXMaxReceiver => {
                 let mut input_buffer = [0x00_u8; 65];
                 input_buffer[3] = 0x02_u8;
                 input_buffer[4] = 0x02_u8;
@@ -121,7 +125,7 @@ impl WLMouse {
     */
     pub fn get_polling_rate(&mut self) -> () {
         match WLMouseProduct::try_from(self.product_id).unwrap() {
-            WLMouseProduct::BeastX8KReceiver | WLMouseProduct::BeastX8K => {
+            WLMouseProduct::BeastX8KReceiver | WLMouseProduct::BeastX8K | WLMouseProduct::BeastXMax | WLMouseProduct::BeastXMaxReceiver => {
                 let mut input_buffer = [0x00_u8; 65];
                 input_buffer[3] = 0x02_u8;
                 input_buffer[4] = 0x02_u8;
@@ -176,6 +180,8 @@ impl fmt::Display for WLMouse {
         let product = match self.product {
             WLMouseProduct::BeastX8KReceiver => "WLMouse Beast X 8K Receiver",
             WLMouseProduct::BeastX8K => "WLMouse Beast X 8K",
+            WLMouseProduct::BeastXMaxReceiver => "WLMouse Beast X Max Receiver",
+            WLMouseProduct::BeastXMax => "WLMouse Beast X Max",
             WLMouseProduct::BeastXReceiver => "WLMouse Beast X Receiver",
             WLMouseProduct::BeastX => "WLMouse Beast X",
             _ => "Unknown",
