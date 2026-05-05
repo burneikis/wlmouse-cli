@@ -14,6 +14,20 @@ pub enum WLMouseProduct {
     Unknown = 0x0,
 }
 
+impl WLMouseProduct {
+    /// Known WLMouse product IDs, ordered by preference for auto-detection.
+    /// Wired devices come before their receivers so a directly-connected mouse
+    /// is preferred over a (possibly idle) dongle.
+    pub const KNOWN: &'static [u16] = &[
+        0xA881, // BeastXMax (wired)
+        0xA884, // BeastX8K (wired)
+        0xA888, // BeastX (wired)
+        0xA880, // BeastXMax Receiver
+        0xA883, // BeastX8K Receiver
+        0xA887, // BeastX Receiver
+    ];
+}
+
 impl TryFrom<u16> for WLMouseProduct {
     type Error = ();
 
@@ -40,10 +54,38 @@ pub struct WLMouse {
 }
 
 impl WLMouse {
+    /// Scan connected HID devices and return the first known WLMouse product_id
+    /// that matches the given vendor_id. Preference order is defined by
+    /// WLMouseProduct::KNOWN (wired devices preferred over receivers).
+    pub fn auto_detect(vendor_id: u16) -> Result<u16, HidError> {
+        let api = HidApi::new()?;
+        let attached: std::collections::HashSet<u16> = api
+            .device_list()
+            .filter(|d| d.vendor_id() == vendor_id)
+            .map(|d| d.product_id())
+            .collect();
+        for pid in WLMouseProduct::KNOWN {
+            if attached.contains(pid) {
+                return Ok(*pid);
+            }
+        }
+        Err(HidError::HidApiError {
+            message: format!(
+                "No known WLMouse device found for vendor 0x{:04X}",
+                vendor_id
+            ),
+        })
+    }
+
     pub fn new(vendor_id: u16, product_id: u16) -> Result<WLMouse, HidError> {
         let api: HidApi = match HidApi::new() {
             Ok(api) => api,
             Err(error) => return Err(error),
+        };
+        let product_id = if product_id == 0 {
+            Self::auto_detect(vendor_id)?
+        } else {
+            product_id
         };
         let product: WLMouseProduct =
             WLMouseProduct::try_from(product_id).unwrap_or(WLMouseProduct::Unknown);
