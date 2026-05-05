@@ -48,11 +48,30 @@ impl WLMouse {
         let product: WLMouseProduct =
             WLMouseProduct::try_from(product_id).unwrap_or(WLMouseProduct::Unknown);
         let device: HidDevice = match product {
-            WLMouseProduct::BeastX8K | WLMouseProduct::BeastX8KReceiver | WLMouseProduct::BeastXMax | WLMouseProduct::BeastXMaxReceiver => {
+            WLMouseProduct::BeastX8K | WLMouseProduct::BeastX8KReceiver | WLMouseProduct::BeastXMaxReceiver => {
                 match api.open(vendor_id, product_id) {
                     Ok(device) => device,
                     Err(error) => return Err(error),
                 }
+            }
+            WLMouseProduct::BeastXMax => {
+                let mut device: Option<HidDevice> = None;
+                for device_info in api.device_list() {
+                    if product_id == device_info.product_id() {
+                        let _device = device_info.open_device(&api).unwrap();
+                        let mut buff = [0x00_u8; 40];
+                        if _device.get_report_descriptor(&mut buff).is_ok() && buff[0] == 0x06_u8 {
+                            device = Some(_device);
+                            break;
+                        }
+                    }
+                }
+                if device.is_none() {
+                    return Err(HidError::HidApiError {
+                        message: "Could not find control interface for Beast X Max".to_string(),
+                    });
+                }
+                device.unwrap()
             }
             WLMouseProduct::BeastX | WLMouseProduct::BeastXReceiver => {
                 let mut device: Option<HidDevice> = None;
